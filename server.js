@@ -275,7 +275,7 @@ bot.on('message', async (msg) => {
 
         if (text.includes("ማውጣት")) {
             if (!user.wallet) return bot.sendMessage(chatId, "እባክዎ መጀመሪያ Wallet አድራሻ ያስገቡ። (Set Wallet የሚለውን ይጫኑ)");
-            if (user.balance < 60) return bot.sendMessage(chatId, "ከ 60 ብር በታች ማውጣት አይችሉም።");
+            if (user.balance < 60) return bot.sendMessage(chatId, "ከ 60 ብር በታች ማውጣት አይችሉም። minimum withdraw 60 ብር ነው።");
             
             userStates[chatId] = 'WAITING_WITHDRAW';
             return bot.sendMessage(chatId, "ማውጣት የሚፈልጉትን የብር መጠን ያስገቡ:");
