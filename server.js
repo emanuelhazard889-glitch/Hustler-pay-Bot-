@@ -90,7 +90,7 @@ async function sendForceJoin(chatId, firstName = "") {
 
     keyboard.push([{ text: "✅ Verify", callback_data: "verify" }]);
 
-    const captionMsg = `ሰላም ${firstName}፣ እንኳን ደህና መጡ!\n\nበቅድሚያ እነዚህን ቻናሎች ይቀላቀሉ፡`;
+    const captionMsg = `ሰላም ${firstName}፣ እንኳን ደህና መጡ ወደ Hustler fx pay bot!\n\nበቅድሚያ እነዚህን ቻናሎች ይቀላቀሉ፡`;
 
     bot.sendPhoto(chatId, "5454.jpg", {
         caption: captionMsg,
@@ -98,7 +98,7 @@ async function sendForceJoin(chatId, firstName = "") {
     }).catch(err => console.log("Force join error: ", err));
 }
 
-// ዋናውን ሜኑ በ ቡናማ (Brown) ከለር/ኢሞጂ እና እንደ ምስሉ አቀማመጥ ማስተካከል
+// ዋናውን ሜኑ በ ቡናማ (Brown) ኢሞጂ እና እንደ ምስሉ አቀማመጥ ማስተካከል
 function showMainMenu(chatId) {
     const opts = {
         reply_markup: {
@@ -166,7 +166,7 @@ bot.on('callback_query', async (query) => {
 
     if (data === 'admin_broadcast') {
         userStates[chatId] = 'WAITING_BROADCAST';
-        bot.sendMessage(chatId, "ለሁሉም የ ቦት ተጠቃሚዎች የሚላከውን መልዕክት ይጻፉ:");
+        bot.sendMessage(chatId, "ለሁሉም የቦት ተጠቃሚዎች በግድ የሚላከውን መልዕክት ይጻፉ:");
     }
     if (data === 'admin_add_channel') {
         userStates[chatId] = 'WAITING_CHANNEL_ID';
@@ -259,17 +259,23 @@ bot.on('message', async (msg) => {
 
         if (text.includes("አካውንት")) {
             const walletInfo = user.wallet ? user.wallet : "ገና አልተመዘገበም";
-            return bot.sendMessage(chatId, `👤 ስም: ${firstName}\n💰 የብር መጠን: ${user.balance} ብር\n👛 Wallet: ${walletInfo}`);
+            const proofUrl = `https://t.me/${PROOF_CHANNEL.replace('@', '')}`;
+            const opts = {
+                reply_markup: {
+                    inline_keyboard: [[{ text: "🧾 Proof Channel", url: proofUrl }]]
+                }
+            };
+            return bot.sendMessage(chatId, `👤 ስም: ${firstName}\n💰 የብር መጠን: ${user.balance} ብር\n👛 Wallet አድራሻ: ${walletInfo}`, opts);
         }
 
         if (text.includes("Set Wallet")) {
             userStates[chatId] = 'WAITING_WALLET';
-            return bot.sendMessage(chatId, "telebirr account ይጠይቃል፣ እባክዎ ያስገቡ:");
+            return bot.sendMessage(chatId, "telebirr ወይም crypto wallet አድራሻዎን ያስገቡ:");
         }
 
         if (text.includes("ማውጣት")) {
-            if (!user.wallet) return bot.sendMessage(chatId, "እባክዎ መጀመሪያ Wallet (telebirr) ያስገቡ። (Set Wallet የሚለውን ይጫኑ)");
-            if (user.balance < 52) return bot.sendMessage(chatId, "ከ 52 ብር በታች ማውጣት አይችሉም።");
+            if (!user.wallet) return bot.sendMessage(chatId, "እባክዎ መጀመሪያ Wallet አድራሻ ያስገቡ። (Set Wallet የሚለውን ይጫኑ)");
+            if (user.balance < 60) return bot.sendMessage(chatId, "ከ 60 ብር በታች ማውጣት አይችሉም።");
             
             userStates[chatId] = 'WAITING_WITHDRAW';
             return bot.sendMessage(chatId, "ማውጣት የሚፈልጉትን የብር መጠን ያስገቡ:");
@@ -303,13 +309,13 @@ bot.on('message', async (msg) => {
     if (state === 'WAITING_WALLET') {
         user.wallet = text;
         await user.save();
-        bot.sendMessage(chatId, "success");
+        bot.sendMessage(chatId, "success: ዎሌትዎ ተመዝግቧል!");
         delete userStates[chatId];
     }
     else if (state === 'WAITING_WITHDRAW') {
         const amount = parseFloat(text);
         if (isNaN(amount) || amount <= 0) return bot.sendMessage(chatId, "እባክዎ ትክክለኛ የብር መጠን በቁጥር ያስገቡ።");
-        if (amount > user.balance || amount < 52) return bot.sendMessage(chatId, "ትክክለኛ መጠን ያስገቡ (ከ 52 በላይ)");
+        if (amount > user.balance || amount < 60) return bot.sendMessage(chatId, "ትክክለኛ መጠን ያስገቡ (ከ 60 በላይ እና ካለዎት ባላንስ ያልበለጠ)");
         
         user.balance -= amount;
         await user.save();
@@ -328,11 +334,17 @@ bot.on('message', async (msg) => {
     if (chatId === ADMIN_ID) {
         if (state === 'WAITING_BROADCAST') {
             const users = await User.find();
-            // መልዕክቱ ለሁሉም ተጠቃሚዎች በብሮድካስት በትክክል እንዲደርስ ማድረግ
+            let successCount = 0;
+            // መልዕክቱ ለሁሉም ተጠቃሚዎች በግድ እና በአስተማማኝ ሁኔታ እንዲደርስ ማድረግ
             for (let u of users) {
-                await bot.sendMessage(u.userId, text).catch(()=>{});
+                try {
+                    await bot.sendMessage(u.userId, text);
+                    successCount++;
+                } catch (e) {
+                    // ተጠቃሚው ቦቱን አግዶ ከሆነ ወይም የተሳሳተ ከሆነ ማለፍ
+                }
             }
-            bot.sendMessage(chatId, "መልዕክቱ ለሁሉም ተጠቃሚዎች በግድ ተልኳል!");
+            bot.sendMessage(chatId, `መልዕክቱ ለሁሉም (${successCount} ተጠቃሚዎች) በግድ ተልኳል!`);
             delete userStates[chatId];
         }
         else if (state === 'WAITING_USER_ID_BALANCE') {
@@ -398,7 +410,7 @@ bot.onText(/\/admin/, (msg) => {
 const PORT = process.env.PORT || 3000;
 const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('Bot is successfully running and active!\n');
+    res.end('Hustler fx pay bot is successfully running and active!\n');
 });
 
 server.listen(PORT, '0.0.0.0', () => {
